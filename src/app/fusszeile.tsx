@@ -16,6 +16,14 @@ export function Fusszeile() {
           <span className="fuss-titel">Projekt</span>
           <a href={REPO}>Quellcode</a>
           <a href={`${REPO}/issues`}>Fehler melden</a>
+          <a className="kaffee-badge" href="https://buymeacoffee.com/wattnpapa" rel="noopener">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path d="M2.5 5.5h9v4.5a3.5 3.5 0 0 1-3.5 3.5h-2A3.5 3.5 0 0 1 2.5 10z" fill="currentColor" />
+              <path d="M11.5 6.5h1a1.75 1.75 0 0 1 0 3.5h-1.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
+              <path d="M5 1.5c-.6.8.6 1.4 0 2.3M8 1.5c-.6.8.6 1.4 0 2.3" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
+            </svg>
+            Buy me a coffee
+          </a>
           <button type="button" className="link" onClick={() => ueber.current?.showModal()}>
             Über komplan und Lizenzen
           </button>

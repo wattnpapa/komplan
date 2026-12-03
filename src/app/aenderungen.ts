@@ -11,6 +11,10 @@ export interface Aenderung {
 
 export const AENDERUNGEN: Aenderung[] = [
   {
+    datum: "2026-12-03",
+    punkte: ["Fußzeile: Badge „Buy me a coffee“ verlinkt auf die Unterstützerseite des Entwicklers."],
+  },
+  {
     datum: "2026-11-22",
     punkte: [
       "Führungsstellen und andere rechteckige Zeichen tragen auf Wunsch eine Kennung unten rechts in der Fahne, wer die Stelle betreibt, etwa THW oder FW; auch bei den Führungsstellen aus der Sammlung.",

@@ -11,7 +11,8 @@ import type { Element, Szene } from "../szene/typen";
 import { textBreite, zeilenHoehe } from "../szene/text";
 import { baumLayout, waldLayout, type LKnoten } from "./baum";
 import { kontaktblock, type Kontaktblock } from "./kontaktblock";
-import { kopfleiste } from "../szene/kopfleiste";
+import { kopfleiste, KOPFLEISTE_H } from "../szene/kopfleiste";
+import { blattMass } from "./blatt";
 
 /** Kantenlänge des Zeichen-Quadrats (256er viewBox) in mm. */
 export const ZEICHEN_MM = 18;
@@ -219,14 +220,14 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
 
   const wurzeln = sichtbareWurzeln(plan, ansicht).map(bauen).filter((k): k is LKnoten => !!k);
   const elemente: Element[] = [];
-  if (wurzeln.length === 0) return { breite: 2 * RAND + 80, hoehe: 2 * RAND + 20, elemente };
+  if (wurzeln.length === 0) return { ...blattMass(0, 0), elemente };
 
   const { block } = wurzeln.length === 1 ? baumLayout(wurzeln[0]!) : waldLayout(wurzeln, ansicht.abstandStandard.waagerecht * 2);
 
-  const titelH = optionen.titel ? 14 : 0;
-  const ox = RAND;
-  const oy = RAND + titelH;
-  const platz = new Map(block.plaetze.map((p) => [p.id, { x: p.x + ox, y: p.y + oy }]));
+  // Der Baum wird zunächst mit Ursprung 0/0 gerechnet (`koerper`) und am
+  // Ende mittig auf das Blatt gesetzt.
+  const koerper: Element[] = [];
+  const platz = new Map(block.plaetze.map((p) => [p.id, { x: p.x, y: p.y }]));
 
   // Hervorhebungen (ganz hinten)
   for (const hv of ansicht.hervorhebungen) {
@@ -240,7 +241,7 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
     }
     if (!Number.isFinite(x0)) continue;
     const pad = 2.5;
-    elemente.push({
+    koerper.push({
       art: "rechteck",
       x: x0 - pad, y: y0 - pad, b: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad,
       fuellung: hv.stil === "flaeche" ? hv.farbe : undefined,
@@ -250,15 +251,15 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
       herkunft: { rolle: "hervorhebung" },
     });
     if (hv.text) {
-      elemente.push({ art: "text", x: x1 + pad, y: y0 - pad - 1, text: hv.text, groesse: 7, fett: true, anker: "end", herkunft: { rolle: "hervorhebung" } });
+      koerper.push({ art: "text", x: x1 + pad, y: y0 - pad - 1, text: hv.text, groesse: 7, fett: true, anker: "end", herkunft: { rolle: "hervorhebung" } });
     }
   }
 
   // Unterstellungslinien
   for (const l of block.linien) {
-    elemente.push({
+    koerper.push({
       art: "linie",
-      punkte: l.punkte.map(([x, y]) => [x + ox, y + oy] as [number, number]),
+      punkte: l.punkte,
       strich: "#000000",
       staerke: STRICH,
       linie: l.linie,
@@ -279,9 +280,9 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
     const xm = (x1 + x2) / 2;
     const punkte: Array<[number, number]> = Math.abs(y1 - y2) < 0.01 ? [[x1, y1], [x2, y2]] : [[x1, y1], [xm, y1], [xm, y2], [x2, y2]];
     const linie = v.linie ?? (v.art === "geplant" ? "gepunktet" : "gestrichelt");
-    elemente.push({ art: "linie", punkte, strich: "#000000", staerke: STRICH, linie, herkunft: { rolle: "verbindung" } });
+    koerper.push({ art: "linie", punkte, strich: "#000000", staerke: STRICH, linie, herkunft: { rolle: "verbindung" } });
     if (v.text) {
-      elemente.push({ art: "text", x: xm, y: Math.min(y1, y2) - 1.2, text: v.text, groesse: 7.5, anker: "middle", herkunft: { rolle: "verbindung" } });
+      koerper.push({ art: "text", x: xm, y: Math.min(y1, y2) - 1.2, text: v.text, groesse: 7.5, anker: "middle", herkunft: { rolle: "verbindung" } });
     }
   }
 
@@ -289,57 +290,52 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
   for (const [id, kasten] of kaesten) {
     const p = platz.get(id);
     if (!p) continue;
-    for (const e of kasten.elemente) elemente.push(verschiebeElement(e, p.x, p.y));
+    for (const e of kasten.elemente) koerper.push(verschiebeElement(e, p.x, p.y));
   }
 
-  // Titelzeile
-  const breite = block.b + 2 * RAND;
-  if (optionen.titel) {
-    elemente.push({ art: "text", x: RAND, y: RAND + 6, text: plan.name, groesse: 14, fett: true, anker: "start", herkunft: { rolle: "kopf" } });
-    elemente.push({ art: "text", x: breite - RAND, y: RAND + 6, text: `Stand: ${plan.stand.dtg}`, groesse: 10, anker: "end", herkunft: { rolle: "kopf" } });
-  }
-
-  // Freie Zusätze (nummerierte Pfeile, Text) unter dem Baum
-  let hoehe = block.h + oy + RAND;
-  if (ansicht.zusaetze.length) {
-    for (const z of ansicht.zusaetze) {
-      let x = z.x + ox, y = z.y + oy;
-      if (z.bezug) {
-        const p = platz.get(z.bezug), k = kaesten.get(z.bezug);
-        if (!p || !k) continue;
-        x = p.x + k.knoten.ax - z.b / 2 + z.x;
-        y = p.y + k.knoten.h + z.y;
-      }
-      if (z.art === "text") {
-        elemente.push({ art: "text", x, y: y + zeilenHoehe(z.groesse) * 0.8, text: z.text, groesse: z.groesse, anker: "start" });
-      } else {
-        elemente.push(pfeil(x, y, z.b, z.h, z.richtung, z.farbe));
-        if (z.nummer) elemente.push({ art: "text", x: x + z.b / 2, y: y + z.h * 0.72, text: z.nummer, groesse: 11, fett: true, anker: "middle" });
-      }
-      hoehe = Math.max(hoehe, y + z.h + RAND);
+  // Freie Zusätze (nummerierte Pfeile, Text); sie können über den Baum hinausragen.
+  let kx0 = 0, ky0 = 0, kx1 = block.b, ky1 = block.h;
+  for (const z of ansicht.zusaetze) {
+    let x = z.x, y = z.y;
+    if (z.bezug) {
+      const p = platz.get(z.bezug), k = kaesten.get(z.bezug);
+      if (!p || !k) continue;
+      x = p.x + k.knoten.ax - z.b / 2 + z.x;
+      y = p.y + k.knoten.h + z.y;
     }
-  }
-  let gesamtBreite = Math.max(breite, optionen.titel ? textBreite(plan.name, 14, true) + 50 : 0);
-
-  // Fußnoten
-  const fussnoten = plan.fussnoten.filter((f) => !ansicht.fussnoten || ansicht.fussnoten.includes(f.id));
-  if (fussnoten.length) {
-    let y = hoehe - RAND + 4;
-    for (const f of fussnoten) {
-      y += zeilenHoehe(8);
-      const t = `${f.marke ? `${f.marke} ` : ""}${f.text}`;
-      elemente.push({ art: "text", x: RAND, y, text: t, groesse: 8, anker: "start", herkunft: { rolle: "fussnote" } });
-      gesamtBreite = Math.max(gesamtBreite, textBreite(t, 8) + 2 * RAND);
+    let b = z.b;
+    if (z.art === "text") {
+      koerper.push({ art: "text", x, y: y + zeilenHoehe(z.groesse) * 0.8, text: z.text, groesse: z.groesse, anker: "start" });
+      b = Math.max(b, textBreite(z.text, z.groesse));
+    } else {
+      koerper.push(pfeil(x, y, z.b, z.h, z.richtung, z.farbe));
+      if (z.nummer) koerper.push({ art: "text", x: x + z.b / 2, y: y + z.h * 0.72, text: z.nummer, groesse: 11, fett: true, anker: "middle" });
     }
-    hoehe = y + RAND;
+    kx0 = Math.min(kx0, x); ky0 = Math.min(ky0, y);
+    kx1 = Math.max(kx1, x + b); ky1 = Math.max(ky1, y + z.h);
   }
+  const koerperB = kx1 - kx0, koerperH = ky1 - ky0;
 
-  // Kopfleiste (Fb Fü) über allem
-  if (ansicht.kopfleiste && ansicht.typ === "kommunikationsplan") {
-    gesamtBreite = Math.max(gesamtBreite, 200);
+  // Platzbedarf: Kopf (Kopfleiste oder Titelzeile), Baum, Fußnoten
+  const mitKopfleiste = ansicht.kopfleiste && ansicht.typ === "kommunikationsplan";
+  const kopfH = mitKopfleiste ? KOPFLEISTE_H + 6 : optionen.titel ? 14 : 0;
+  const fussnoten = plan.fussnoten
+    .filter((f) => !ansicht.fussnoten || ansicht.fussnoten.includes(f.id))
+    .map((f) => `${f.marke ? `${f.marke} ` : ""}${f.text}`);
+  const fussH = fussnoten.length ? 4 + fussnoten.length * zeilenHoehe(8) : 0;
+  const bedarfB = Math.max(
+    koerperB,
+    optionen.titel ? textBreite(plan.name, 14, true) + 50 - 2 * RAND : 0,
+    ...fussnoten.map((t) => textBreite(t, 8)),
+  ) + 2 * RAND;
+  const bedarfH = kopfH + koerperH + fussH + 2 * RAND;
+  const { breite, hoehe } = blattMass(bedarfB, bedarfH);
+
+  // Kopf oben
+  if (mitKopfleiste) {
     const bild = plan.kopf.logo ? plan.bilder[plan.kopf.logo] : undefined;
     const kopf = kopfleiste({
-      breite: gesamtBreite - 2 * RAND,
+      breite: breite - 2 * RAND,
       formular: ansicht.variante === "fb-fue-76" ? "Fb Fü 76" : undefined,
       titel: "Kommunikationsplan",
       kopf: plan.kopf,
@@ -347,13 +343,24 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
       logo: bild ? { daten: bild.daten, breite: bild.breite, hoehe: bild.hoehe } : undefined,
       organisationText: plan.organisation === "thw" ? "Technisches\nHilfswerk" : undefined,
     });
-    const dy = kopf.h + 6;
-    const verschoben = elemente.map((e) => verschiebeElement(e, 0, dy));
-    elemente.length = 0;
-    elemente.push(...kopf.elemente.map((e) => verschiebeElement(e, RAND, RAND)), ...verschoben);
-    hoehe += dy;
+    elemente.push(...kopf.elemente.map((e) => verschiebeElement(e, RAND, RAND)));
+  } else if (optionen.titel) {
+    elemente.push({ art: "text", x: RAND, y: RAND + 6, text: plan.name, groesse: 14, fett: true, anker: "start", herkunft: { rolle: "kopf" } });
+    elemente.push({ art: "text", x: breite - RAND, y: RAND + 6, text: `Stand: ${plan.stand.dtg}`, groesse: 10, anker: "end", herkunft: { rolle: "kopf" } });
   }
-  return { breite: gesamtBreite, hoehe, elemente };
+
+  // Baum mittig in der Fläche zwischen Kopf und Fußnoten
+  const dx = (breite - koerperB) / 2 - kx0;
+  const dy = RAND + kopfH + (hoehe - bedarfH) / 2 - ky0;
+  elemente.push(...koerper.map((e) => verschiebeElement(e, dx, dy)));
+
+  // Fußnoten unten
+  let y = hoehe - RAND - fussH + 4;
+  for (const t of fussnoten) {
+    y += zeilenHoehe(8);
+    elemente.push({ art: "text", x: RAND, y, text: t, groesse: 8, anker: "start", herkunft: { rolle: "fussnote" } });
+  }
+  return { breite, hoehe, elemente };
 }
 
 function pfeil(x: number, y: number, b: number, h: number, richtung: "oben" | "unten" | "links" | "rechts", farbe = "#FF4500"): Element {

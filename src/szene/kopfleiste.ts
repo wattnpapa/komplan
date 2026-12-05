@@ -42,11 +42,16 @@ export function einstufungKurz(text: string, breite: number): string {
   return text;
 }
 
+const H1 = 8.5;
+const H2 = 10;
+/** Höhe der Kopfleiste in mm. */
+export const KOPFLEISTE_H = H1 + H2;
+
 export function kopfleiste(d: KopfDaten): { elemente: Element[]; h: number } {
   const e: Element[] = [];
   const b = d.breite;
-  const h1 = 8.5;
-  const h2 = 10;
+  const h1 = H1;
+  const h2 = H2;
   const hk = { rolle: "kopf" as const };
   const rahmen = (x: number, y: number, w: number, h: number, fuellung = "#ffffff") =>
     e.push({ art: "rechteck", x, y, b: w, h, fuellung, strich: "#000000", staerke: LINIE, herkunft: hk });

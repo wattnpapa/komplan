@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { neueFuehrungsorgAnsicht, neuerPlan, neueStelle, stelleAnlegen } from "../modell/plan";
+import { neueFuehrungsorgAnsicht, neueKomplanAnsicht, neuerPlan, neueStelle, stelleAnlegen } from "../modell/plan";
 import type { Plan, Stelle } from "../modell/typen";
 import type { Szene } from "../szene/typen";
 import { szeneZuSvg } from "../ausgabe/svg";
@@ -86,5 +86,26 @@ describe("Führungsorganisation", () => {
     expect(a).toBe(b);
     expect(a).toMatch(/^<svg [^>]*viewBox="0 0 [\d.]+ [\d.]+"/);
     expect(a).toContain(">Süd</text>");
+  });
+
+  it("liefert ein Blatt im DIN-Querformat, mindestens A4, mit dem Baum in der Mitte", () => {
+    const { plan } = einsatzstruktur();
+    const klein = fuehrungsorgSzene(plan, neueFuehrungsorgAnsicht());
+    expect(klein.breite).toBeCloseTo(297, 5);
+    expect(klein.hoehe).toBeCloseTo(210, 5);
+    const xs = [...zeichenRahmen(klein).values()].flatMap((z) => [z.x, z.x + z.g]);
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(klein.breite / 2, 0);
+
+    // Breiter Plan: das Blatt wächst im selben Verhältnis, die Kopfleiste geht über die volle Breite.
+    const tel = plan.wurzeln[0]!;
+    for (let i = 0; i < 14; i++) stelleAnlegen(plan, eal({ beschriftung: `Abschnitt ${i}` }), { unter: tel });
+    const gross = fuehrungsorgSzene(plan, neueKomplanAnsicht({ kopfleiste: true }));
+    expect(gross.breite).toBeGreaterThan(297);
+    expect(gross.breite / gross.hoehe).toBeCloseTo(297 / 210, 5);
+    const kopf = gross.elemente.filter((e) => e.art === "rechteck" && e.herkunft?.rolle === "kopf") as Array<{ x: number; b: number }>;
+    expect(Math.min(...kopf.map((e) => e.x))).toBeCloseTo(gross.breite - Math.max(...kopf.map((e) => e.x + e.b)), 5);
+    const gx = [...zeichenRahmen(gross).values()].flatMap((z) => [z.x, z.x + z.g]);
+    expect(Math.min(...gx)).toBeGreaterThanOrEqual(8);
+    expect(Math.max(...gx)).toBeLessThanOrEqual(gross.breite - 8);
   });
 });

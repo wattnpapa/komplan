@@ -2,6 +2,10 @@
 
 Kleinere Festlegungen, die ohne Rückfrage getroffen wurden. Neueste oben.
 
+## 2026-12-05
+
+- **Blatt der Baum-Ansichten im DIN-Querformat.** Führungsorganisation und Kommunikationsplan (Organigramm) liefern eine Szene im Verhältnis 297:210, mindestens A4 quer; passt der Plan nicht, wächst das Blatt im selben Verhältnis (`src/layout/blatt.ts`). Der Baum samt freien Zusätzen sitzt waagerecht und senkrecht mittig in der Fläche zwischen Kopf und Fußnoten, Kopfleiste oben und Fußnoten unten über die Blattbreite. Vorher war die Szene so groß wie der Baum, und bei breiterer Kopfleiste (Mindestbreite 200 mm) oder langen Fußnoten stand der Baum linksbündig. Kleine Pläne werden beim PDF dadurch nicht mehr vergrößert; SVG und PNG haben entsprechend Weißraum.
+
 ## 2026-11-13 (M4)
 
 - **Fb Fü 76 aus dem Baum**: eigene Stelle = Fokus der Ansicht (Vorgabe: oberste Stelle). Obere Reihe: übergeordnete Stelle, dann die in der Ansicht gewählten Nachbarn, dann Geschwister (vier Plätze). Die vier Kanalfelder zeigen die ersten vier Funkangaben der eigenen Stelle mit ihrem Richtungspfeil. Unterstellte: vier im Raster, fünf in der Reihe „Takt. Einheit", weitere auf Folgeblättern. Kanal oben im Kasten einer Unterstellten: deren Funk mit Richtung ↑, sonst der Führungskanal (↓) der eigenen Stelle; unten: deren Funk mit Richtung ↓.

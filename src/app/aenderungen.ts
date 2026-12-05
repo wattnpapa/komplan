@@ -11,6 +11,12 @@ export interface Aenderung {
 
 export const AENDERUNGEN: Aenderung[] = [
   {
+    datum: "2026-12-05",
+    punkte: [
+      "Führungsorganisation und Kommunikationsplan stehen jetzt auf einem Blatt im DIN-Querformat (mindestens A4, größere Pläne wachsen im selben Verhältnis); der Plan sitzt mittig auf dem Blatt, auch wenn Kopfleiste oder Fußnoten breiter sind als der Baum.",
+    ],
+  },
+  {
     datum: "2026-11-13",
     punkte: [
       "Erste Fassung: Pläne anlegen, umbenennen, duplizieren, in den Papierkorb legen und wiederherstellen, alles nur auf diesem Gerät.",

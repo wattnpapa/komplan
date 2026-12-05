@@ -11,6 +11,12 @@ export interface Aenderung {
 
 export const AENDERUNGEN: Aenderung[] = [
   {
+    datum: "2026-12-05",
+    punkte: [
+      "Die Kopfdaten (Führungsstelle, für, F.d.R., Einstufung) stehen in den Eigenschaften des Plans jetzt aufgeklappt und heißen dort „Kopfdaten“.",
+    ],
+  },
+  {
     datum: "2026-11-13",
     punkte: [
       "Erste Fassung: Pläne anlegen, umbenennen, duplizieren, in den Papierkorb legen und wiederherstellen, alles nur auf diesem Gerät.",

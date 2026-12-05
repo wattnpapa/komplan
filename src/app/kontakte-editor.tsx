@@ -16,12 +16,27 @@ const PLATZHALTER: Record<KontaktArt, string> = {
   telefon: "0999 123-0", fax: "0999 123-99", mobil: "0999 555 1234", email: "stab@example.org", sat: "", messenger: "", sonstig: "",
 };
 
+/** Arten, deren Wert eine Rufnummer ist und beim Verlassen des Felds formatiert wird. */
+const RUFNUMMER: ReadonlySet<KontaktArt> = new Set(["telefon", "fax", "mobil", "sat"]);
+
 /**
  * Liste von Kontaktangaben. `pfad` wählt im Entwurf die Liste aus
  * (Stelle oder Leiter), damit derselbe Editor für beide taugt.
  */
 export function KontakteEditor({ liste, pfad, aendern, schluessel }: { liste: Kontakt[]; pfad: (p: Draft<Plan>) => Draft<Kontakt>[]; aendern: Aendern; schluessel: string }) {
   const setze = (i: number, f: (k: Draft<Kontakt>) => void, feld: string) => aendern((p) => f(pfad(p)[i]!), `${schluessel}.${liste[i]!.id}.${feld}`);
+  // Beim Verlassen des Felds in die übliche Schreibweise bringen. Die Kontaktangabe
+  // wird über ihre Id gesucht: bis das Modul geladen ist, kann sie entfernt sein.
+  const formatiere = (id: string, wert: string) => {
+    void import("../modell/rufnummer").then(({ formatiereRufnummer }) => {
+      const neu = formatiereRufnummer(wert);
+      if (neu === wert) return;
+      aendern((p) => {
+        const k = pfad(p).find((x) => x.id === id);
+        if (k && k.wert === wert) k.wert = neu;
+      }, `${schluessel}.${id}.wert`);
+    });
+  };
   return (
     <div className="eintrag-liste">
       {liste.map((k, i) => (
@@ -38,7 +53,7 @@ export function KontakteEditor({ liste, pfad, aendern, schluessel }: { liste: Ko
             </label>
             <label className="feld">
               {k.art === "email" ? "Adresse" : "Nummer"}
-              <input value={k.wert} placeholder={`leer = Feld zum Ausfüllen (${PLATZHALTER[k.art] || "…"})`} onChange={(e) => setze(i, (x) => void (x.wert = e.target.value), "wert")} inputMode={k.art === "email" ? "email" : k.art === "sonstig" ? "text" : "tel"} />
+              <input value={k.wert} placeholder={`leer = Feld zum Ausfüllen (${PLATZHALTER[k.art] || "…"})`} onChange={(e) => setze(i, (x) => void (x.wert = e.target.value), "wert")} onBlur={RUFNUMMER.has(k.art) ? (e) => formatiere(k.id, e.target.value) : undefined} inputMode={k.art === "email" ? "email" : k.art === "sonstig" ? "text" : "tel"} />
             </label>
           </div>
           <details className="eintrag-mehr" open={!!(k.bezeichnung || k.gueltigAb || k.gueltigBis)}>

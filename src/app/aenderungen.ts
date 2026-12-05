@@ -11,6 +11,12 @@ export interface Aenderung {
 
 export const AENDERUNGEN: Aenderung[] = [
   {
+    datum: "2026-12-05",
+    punkte: [
+      "Rufnummern werden beim Verlassen des Felds einheitlich geschrieben (E.123, DIN 5008): Vorwahl, Leerzeichen, Rufnummer, etwa 0228 76375030 oder +49 228 76375030; eine mit Bindestrich abgesetzte Durchwahl bleibt stehen.",
+    ],
+  },
+  {
     datum: "2026-11-13",
     punkte: [
       "Erste Fassung: Pläne anlegen, umbenennen, duplizieren, in den Papierkorb legen und wiederherstellen, alles nur auf diesem Gerät.",

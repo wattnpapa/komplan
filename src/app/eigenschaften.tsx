@@ -354,8 +354,8 @@ export function PlanEigenschaften({ plan, ansicht, aendern, auswahl, nurPlan }: 
         </select>
       </label>
 
-      <details className="eig-gruppe">
-        <summary>Kopf (herausgebende Stelle, für, F.d.R.)</summary>
+      <details className="eig-gruppe" open>
+        <summary>Kopfdaten (Führungsstelle, für, F.d.R.)</summary>
         {([
           ["fuehrungsstelle", "Führungsstelle (herausgebend)"],
           ["verfasserFunktion", "Funktion des Verfassers"],

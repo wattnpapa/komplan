@@ -14,6 +14,7 @@ export const AENDERUNGEN: Aenderung[] = [
     datum: "2026-12-05",
     punkte: [
       "Führungsorganisation und Kommunikationsplan stehen jetzt auf einem Blatt im DIN-Querformat (mindestens A4, größere Pläne wachsen im selben Verhältnis); der Plan sitzt mittig auf dem Blatt, auch wenn Kopfleiste oder Fußnoten breiter sind als der Baum.",
+      "Die Kopfdaten (Führungsstelle, für, F.d.R., Einstufung) stehen in den Eigenschaften des Plans jetzt aufgeklappt und heißen dort „Kopfdaten“.",
     ],
   },
   {

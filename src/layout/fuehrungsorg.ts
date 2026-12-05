@@ -266,7 +266,7 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
 
   let block = aufbauen();
   const elemente: Element[] = [];
-  if (!block) return { ...blattMass(0, 0), elemente };
+  if (!block) return { ...blattMass(2 * RAND + 80, 0), elemente };
 
   // Freie Verbindungen laufen auf Höhe der Zeichenmitte. Welche Seite sie
   // nehmen, steht erst nach dem Layout fest; liegt dort ein Kontaktblock,
@@ -393,10 +393,11 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
     .map((f) => `${f.marke ? `${f.marke} ` : ""}${f.text}`);
   const fussH = fussnoten.length ? 4 + fussnoten.length * zeilenHoehe(8) : 0;
   const bedarfB = Math.max(
-    koerperB,
-    optionen.titel ? textBreite(plan.name, 14, true) + 50 - 2 * RAND : 0,
-    ...fussnoten.map((t) => textBreite(t, 8)),
-  ) + 2 * RAND;
+    koerperB + 2 * RAND,
+    mitKopfleiste ? 200 : 0,
+    optionen.titel ? textBreite(plan.name, 14, true) + 50 : 0,
+    ...fussnoten.map((t) => textBreite(t, 8) + 2 * RAND),
+  );
   const bedarfH = kopfH + koerperH + fussH + 2 * RAND;
   const { breite, hoehe } = blattMass(bedarfB, bedarfH);
 

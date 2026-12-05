@@ -4,7 +4,7 @@ Kleinere Festlegungen, die ohne Rückfrage getroffen wurden. Neueste oben.
 
 ## 2026-12-05
 
-- **Blatt der Baum-Ansichten im DIN-Querformat.** Führungsorganisation und Kommunikationsplan (Organigramm) liefern eine Szene im Verhältnis 297:210, mindestens A4 quer; passt der Plan nicht, wächst das Blatt im selben Verhältnis (`src/layout/blatt.ts`). Der Baum samt freien Zusätzen sitzt waagerecht und senkrecht mittig in der Fläche zwischen Kopf und Fußnoten, Kopfleiste oben und Fußnoten unten über die Blattbreite. Vorher war die Szene so groß wie der Baum, und bei breiterer Kopfleiste (Mindestbreite 200 mm) oder langen Fußnoten stand der Baum linksbündig. Kleine Pläne werden beim PDF dadurch nicht mehr vergrößert; SVG und PNG haben entsprechend Weißraum.
+- **Blatt der Baum-Ansichten im DIN-Querformat.** Führungsorganisation und Kommunikationsplan (Organigramm) liefern eine Szene im Verhältnis 297:210, so klein wie der Plan es zulässt (`src/layout/blatt.ts`): in einer Richtung füllt der Plan das Blatt, in der anderen sitzt er mittig zwischen Kopf und Fußnoten. Kopfleiste oben und Fußnoten unten gehen über die Blattbreite. Vorher war die Szene so groß wie der Baum, und bei breiterer Kopfleiste (Mindestbreite 200 mm) oder langen Fußnoten stand der Baum linksbündig. Eine erste Fassung mit Mindestgröße A4 wurde am selben Tag zurückgenommen: kleine Pläne standen verloren auf dem Blatt und wurden im PDF nicht mehr bis zur eingestellten Zeichenbreite vergrößert.
 
 ## 2026-11-21
 

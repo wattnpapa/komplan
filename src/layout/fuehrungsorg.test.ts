@@ -173,13 +173,17 @@ describe("Führungsorganisation", () => {
     }
   });
 
-  it("liefert ein Blatt im DIN-Querformat, mindestens A4, mit dem Baum in der Mitte", () => {
+  it("liefert ein Blatt im DIN-Querformat, das der Plan in einer Richtung füllt, mit dem Baum in der Mitte", () => {
     const { plan } = einsatzstruktur();
     const klein = fuehrungsorgSzene(plan, neueFuehrungsorgAnsicht());
-    expect(klein.breite).toBeCloseTo(297, 5);
-    expect(klein.hoehe).toBeCloseTo(210, 5);
+    expect(klein.breite / klein.hoehe).toBeCloseTo(297 / 210, 5);
+    const ys = [...zeichenRahmen(klein).values()].flatMap((z) => [z.y, z.y + z.g]);
     const xs = [...zeichenRahmen(klein).values()].flatMap((z) => [z.x, z.x + z.g]);
     expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(klein.breite / 2, 0);
+    // Kein Weißraum rundum: in mindestens einer Richtung reicht der Plan bis an den Rand.
+    const luftX = klein.breite - (Math.max(...xs) - Math.min(...xs));
+    const luftY = klein.hoehe - (Math.max(...ys) - Math.min(...ys));
+    expect(Math.min(luftX, luftY)).toBeLessThan(40);
 
     // Breiter Plan: das Blatt wächst im selben Verhältnis, die Kopfleiste geht über die volle Breite.
     const tel = plan.wurzeln[0]!;

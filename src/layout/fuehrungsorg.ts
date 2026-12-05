@@ -2,8 +2,8 @@
  * Führungsorganisation: Plan + Ansicht → Szene. Jede Stelle wird zu einem
  * Kasten aus Zeichen, Nummer, Beschriftung und Zusatzzeilen; das Baum-Layout
  * ordnet die Kästen, danach werden Linien, Hervorhebungen und Verbindungen
- * gezeichnet. Linien liegen hinter den Zeichen, damit sie an der
- * Zeichenkante enden, auch bei Haus- oder Rautenform.
+ * gezeichnet. Linien enden mit etwas Luft vor dem Zeichen, von oben über
+ * den Stärkepunkten, damit sie keinen Punkt durchstoßen.
  */
 
 import type { FuehrungsorgAnsicht, Id, KomplanAnsicht, Plan, Stelle } from "../modell/typen";
@@ -11,7 +11,8 @@ import type { Element, Szene } from "../szene/typen";
 import { textBreite, zeilenHoehe } from "../szene/text";
 import { baumLayout, waldLayout, type LKnoten } from "./baum";
 import { kontaktblock, type Kontaktblock } from "./kontaktblock";
-import { kopfleiste } from "../szene/kopfleiste";
+import { kopfleiste, KOPFLEISTE_H } from "../szene/kopfleiste";
+import { blattMass } from "./blatt";
 
 /** Kantenlänge des Zeichen-Quadrats (256er viewBox) in mm. */
 export const ZEICHEN_MM = 18;
@@ -22,13 +23,20 @@ const SCHRIFT_ZUSATZ = 8.5;
 const SCHRIFT_NUMMER = 12;
 const STAPEL_VERSATZ = 1.6;
 
-/** Grenzen der Zeichenform in der 256er-viewBox (alle Grundformen der Sammlung). */
-const Z = { links: 10 / 256, rechts: 246 / 256, oben: 64 / 256, unten: 192 / 256, mitte: 128 / 256, fuss: 228 / 256 };
+/**
+ * Grenzen der Zeichenform in der 256er-viewBox (alle Grundformen der Sammlung).
+ * `staerke`: Oberkante der Stärkepunkte und -striche über dem Zeichen.
+ */
+const Z = { links: 10 / 256, rechts: 246 / 256, oben: 64 / 256, unten: 192 / 256, mitte: 128 / 256, fuss: 228 / 256, staerke: 34 / 256 };
+/** Luft zwischen Linienende und Zeichen in mm. */
+export const LINIEN_LUECKE = 0.8;
 
 type BaumAnsicht = FuehrungsorgAnsicht | KomplanAnsicht;
 
 interface Kasten {
   knoten: LKnoten;
+  /** Oberkante und linke Kante der Zeichenform im Kasten (Lage des Kontaktblocks). */
+  form: { oben: number; links: number };
   /** Elemente relativ zur linken oberen Ecke des Kastens. */
   elemente: Element[];
 }
@@ -48,6 +56,7 @@ function stelleKasten(stelle: Stelle, eingeklappt: number): Kasten {
     }
     return {
       knoten: knoten(stelle, { b, h, ax: b / 2, oben: 0, unten: h, mitteY: h / 2, zLinks: 0, zRechts: b }),
+      form: { oben: 0, links: 0 },
       elemente,
     };
   }
@@ -119,36 +128,55 @@ function stelleKasten(stelle: Stelle, eingeklappt: number): Kasten {
       b,
       h,
       ax: zx + s / 2,
-      oben: zy + s * Z.oben,
-      unten: zy + s * Z.unten,
+      // über den Stärkepunkten auch des hintersten Stapelzeichens
+      oben: zy - stapelB + s * Z.staerke - LINIEN_LUECKE,
+      unten: zy + s * Z.unten + LINIEN_LUECKE,
       mitteY: zy + s * Z.mitte,
-      zLinks: zx + s * Z.links,
-      zRechts: zx + s * Z.rechts + stapelB,
+      zLinks: zx + s * Z.links - LINIEN_LUECKE,
+      zRechts: zx + s * Z.rechts + stapelB + LINIEN_LUECKE,
     }),
+    form: { oben: zy + s * Z.oben, links: zx + s * Z.links },
     elemente,
   };
 }
 
 const BLOCK_ABSTAND = 2.5;
 
-/** Hängt den Kontaktblock rechts, links oder unter den Kasten einer Stelle. */
-function blockAnhaengen(kasten: Kasten, block: Kontaktblock, lage: "rechts" | "links" | "unten"): void {
+/** Abstand des Kontaktblocks unter einer waagerechten Linie auf Höhe der Zeichenmitte. */
+const UNTER_LINIE = 1.2;
+
+/**
+ * Hängt den Kontaktblock rechts, links oder unter den Kasten einer Stelle.
+ * `linieAufSeite`: auf dieser Seite läuft eine Linie auf Höhe der
+ * Zeichenmitte (seitlich angehängte Stelle, Kamm); der Block beginnt dann
+ * unter der Linie statt an der Zeichenoberkante.
+ */
+function blockAnhaengen(kasten: Kasten, block: Kontaktblock, lage: "rechts" | "links" | "unten", linieAufSeite: { links: boolean; rechts: boolean }): void {
   const k = kasten.knoten;
+  const f = kasten.form;
+  const yBlock = (seite: "links" | "rechts") => (linieAufSeite[seite] ? k.mitteY + UNTER_LINIE : Math.max(0, f.oben - 1));
   if (lage === "rechts") {
     const x = k.b + BLOCK_ABSTAND;
-    const y = Math.max(0, k.oben - 1);
+    const y = yBlock("rechts");
     kasten.elemente.push(...block.elemente.map((e) => verschiebeElement(e, x, y)));
     k.b = x + block.b;
     k.h = Math.max(k.h, y + block.h);
   } else if (lage === "links") {
     const dx = block.b + BLOCK_ABSTAND;
     kasten.elemente = kasten.elemente.map((e) => verschiebeElement(e, dx, 0));
-    k.ax += dx; k.zLinks += dx; k.zRechts += dx; k.b += dx;
-    const y = Math.max(0, k.oben - 1);
+    k.ax += dx; k.zLinks += dx; k.zRechts += dx; k.b += dx; f.links += dx;
+    const y = yBlock("links");
     kasten.elemente.push(...block.elemente.map((e) => verschiebeElement(e, 0, y)));
     k.h = Math.max(k.h, y + block.h);
   } else {
-    const x = Math.max(0, k.zLinks);
+    // Mittig unter Zeichen und Beschriftung; ragt der Block links über den
+    // Kasten hinaus, rückt der Kasten nach rechts.
+    const dx = Math.max(0, block.b / 2 - k.ax);
+    if (dx > 0) {
+      kasten.elemente = kasten.elemente.map((e) => verschiebeElement(e, dx, 0));
+      k.ax += dx; k.zLinks += dx; k.zRechts += dx; k.b += dx; f.links += dx;
+    }
+    const x = k.ax - block.b / 2;
     const y = k.h + 1;
     kasten.elemente.push(...block.elemente.map((e) => verschiebeElement(e, x, y)));
     k.b = Math.max(k.b, x + block.b);
@@ -179,10 +207,13 @@ export interface FuehrungsorgOptionen {
 
 /** Plan + Baum-Ansicht → Szene. */
 export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: FuehrungsorgOptionen = {}): Szene {
-  const kaesten = new Map<Id, Kasten>();
-  const besucht = new Set<Id>();
+  let kaesten = new Map<Id, Kasten>();
+  let besucht = new Set<Id>();
+  /** Seiten, an denen eine freie Verbindung (gestrichelt/gepunktet) die Stelle verlässt. */
+  let verbindungsSeiten = new Map<Id, { links: boolean; rechts: boolean }>();
 
-  const bauen = (id: Id): LKnoten | undefined => {
+  /** `linieVon`: Seite, auf der die Linie von der übergeordneten Stelle ankommt. */
+  const bauen = (id: Id, linieVon?: "links" | "rechts"): LKnoten | undefined => {
     const stelle = plan.stellen[id];
     if (!stelle || besucht.has(id)) return undefined;
     besucht.add(id);
@@ -201,15 +232,23 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
     k.versatz = layout.versatz;
     // Beschriftung unter dem Zeichen: die Linie nach unten beginnt unter dem Text.
     if ((stelle.beschriftungPosition ?? "unten") === "unten" && (stelle.beschriftung.trim() || stelle.zusatzzeilen.some((z) => z.trim()))) k.unten = k.h;
+    const sichtbareKinder = eingeklappt ? [] : stelle.kinder.filter((c) => plan.stellen[c] && !besucht.has(c) && !ansicht.knoten[c]?.ausgeblendet);
     if (mitBlock && blockLage !== "aus") {
       const block = kontaktblock(stelle, ansicht as KomplanAnsicht, plan.stand.zeitpunkt);
-      if (block.h > 0) blockAnhaengen(kasten, block, blockLage);
+      const seitlich = (lage: string) => sichtbareKinder.some((c) => plan.stellen[c]!.anbindung.lage === lage);
+      const verbindung = verbindungsSeiten.get(id);
+      const linieAufSeite = {
+        links: linieVon === "links" || seitlich("seitlich-links") || !!verbindung?.links,
+        rechts: linieVon === "rechts" || seitlich("seitlich-rechts") || !!verbindung?.rechts,
+      };
+      if (block.h > 0) blockAnhaengen(kasten, block, blockLage, linieAufSeite);
     }
     if (!eingeklappt) {
       for (const kindId of stelle.kinder) {
-        const kind = bauen(kindId);
-        if (!kind) continue;
-        const lage = plan.stellen[kindId]!.anbindung.lage;
+        const lage = plan.stellen[kindId]?.anbindung.lage;
+        // seitlich rechts angehängt: Linie kommt von links an; Kamm: ebenfalls von links
+        const kind = bauen(kindId, lage === "seitlich-rechts" || (lage === "unten" && k.richtung === "vertikal") ? "links" : lage === "seitlich-links" ? "rechts" : undefined);
+        if (!kind || !lage) continue;
         if (lage === "unten") k.kinder.push(kind);
         else k.seitlich.push({ knoten: kind, seite: lage === "seitlich-links" ? "links" : "rechts" });
       }
@@ -217,16 +256,47 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
     return k;
   };
 
-  const wurzeln = sichtbareWurzeln(plan, ansicht).map(bauen).filter((k): k is LKnoten => !!k);
+  const aufbauen = () => {
+    kaesten = new Map();
+    besucht = new Set();
+    const w = sichtbareWurzeln(plan, ansicht).map((id) => bauen(id)).filter((k): k is LKnoten => !!k);
+    if (w.length === 0) return undefined;
+    return (w.length === 1 ? baumLayout(w[0]!) : waldLayout(w, ansicht.abstandStandard.waagerecht * 2)).block;
+  };
+
+  let block = aufbauen();
   const elemente: Element[] = [];
-  if (wurzeln.length === 0) return { breite: 2 * RAND + 80, hoehe: 2 * RAND + 20, elemente };
+  if (!block) return { ...blattMass(2 * RAND + 80, 0), elemente };
 
-  const { block } = wurzeln.length === 1 ? baumLayout(wurzeln[0]!) : waldLayout(wurzeln, ansicht.abstandStandard.waagerecht * 2);
+  // Freie Verbindungen laufen auf Höhe der Zeichenmitte. Welche Seite sie
+  // nehmen, steht erst nach dem Layout fest; liegt dort ein Kontaktblock,
+  // wird einmal neu gesetzt, mit dem Block unter der Linie.
+  if (ansicht.typ === "kommunikationsplan" && Object.keys(plan.verbindungen).length) {
+    const lage = new Map(block.plaetze.map((p) => [p.id, p.x]));
+    const seiten = new Map<Id, { links: boolean; rechts: boolean }>();
+    const merke = (id: Id, seite: "links" | "rechts") => {
+      const s = seiten.get(id) ?? { links: false, rechts: false };
+      s[seite] = true;
+      seiten.set(id, s);
+    };
+    for (const v of Object.values(plan.verbindungen)) {
+      const a = kaesten.get(v.von)?.knoten, b = kaesten.get(v.nach)?.knoten;
+      const xa = lage.get(v.von), xb = lage.get(v.nach);
+      if (!a || !b || xa === undefined || xb === undefined) continue;
+      const aLinks = xa + a.ax <= xb + b.ax;
+      merke(v.von, aLinks ? "rechts" : "links");
+      merke(v.nach, aLinks ? "links" : "rechts");
+    }
+    if (seiten.size) {
+      verbindungsSeiten = seiten;
+      block = aufbauen()!;
+    }
+  }
 
-  const titelH = optionen.titel ? 14 : 0;
-  const ox = RAND;
-  const oy = RAND + titelH;
-  const platz = new Map(block.plaetze.map((p) => [p.id, { x: p.x + ox, y: p.y + oy }]));
+  // Der Baum wird zunächst mit Ursprung 0/0 gerechnet (`koerper`) und am
+  // Ende mittig auf das Blatt gesetzt.
+  const koerper: Element[] = [];
+  const platz = new Map(block.plaetze.map((p) => [p.id, { x: p.x, y: p.y }]));
 
   // Hervorhebungen (ganz hinten)
   for (const hv of ansicht.hervorhebungen) {
@@ -240,7 +310,7 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
     }
     if (!Number.isFinite(x0)) continue;
     const pad = 2.5;
-    elemente.push({
+    koerper.push({
       art: "rechteck",
       x: x0 - pad, y: y0 - pad, b: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad,
       fuellung: hv.stil === "flaeche" ? hv.farbe : undefined,
@@ -250,15 +320,15 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
       herkunft: { rolle: "hervorhebung" },
     });
     if (hv.text) {
-      elemente.push({ art: "text", x: x1 + pad, y: y0 - pad - 1, text: hv.text, groesse: 7, fett: true, anker: "end", herkunft: { rolle: "hervorhebung" } });
+      koerper.push({ art: "text", x: x1 + pad, y: y0 - pad - 1, text: hv.text, groesse: 7, fett: true, anker: "end", herkunft: { rolle: "hervorhebung" } });
     }
   }
 
   // Unterstellungslinien
   for (const l of block.linien) {
-    elemente.push({
+    koerper.push({
       art: "linie",
-      punkte: l.punkte.map(([x, y]) => [x + ox, y + oy] as [number, number]),
+      punkte: l.punkte,
       strich: "#000000",
       staerke: STRICH,
       linie: l.linie,
@@ -279,9 +349,9 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
     const xm = (x1 + x2) / 2;
     const punkte: Array<[number, number]> = Math.abs(y1 - y2) < 0.01 ? [[x1, y1], [x2, y2]] : [[x1, y1], [xm, y1], [xm, y2], [x2, y2]];
     const linie = v.linie ?? (v.art === "geplant" ? "gepunktet" : "gestrichelt");
-    elemente.push({ art: "linie", punkte, strich: "#000000", staerke: STRICH, linie, herkunft: { rolle: "verbindung" } });
+    koerper.push({ art: "linie", punkte, strich: "#000000", staerke: STRICH, linie, herkunft: { rolle: "verbindung" } });
     if (v.text) {
-      elemente.push({ art: "text", x: xm, y: Math.min(y1, y2) - 1.2, text: v.text, groesse: 7.5, anker: "middle", herkunft: { rolle: "verbindung" } });
+      koerper.push({ art: "text", x: xm, y: Math.min(y1, y2) - 1.2, text: v.text, groesse: 7.5, anker: "middle", herkunft: { rolle: "verbindung" } });
     }
   }
 
@@ -289,57 +359,53 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
   for (const [id, kasten] of kaesten) {
     const p = platz.get(id);
     if (!p) continue;
-    for (const e of kasten.elemente) elemente.push(verschiebeElement(e, p.x, p.y));
+    for (const e of kasten.elemente) koerper.push(verschiebeElement(e, p.x, p.y));
   }
 
-  // Titelzeile
-  const breite = block.b + 2 * RAND;
-  if (optionen.titel) {
-    elemente.push({ art: "text", x: RAND, y: RAND + 6, text: plan.name, groesse: 14, fett: true, anker: "start", herkunft: { rolle: "kopf" } });
-    elemente.push({ art: "text", x: breite - RAND, y: RAND + 6, text: `Stand: ${plan.stand.dtg}`, groesse: 10, anker: "end", herkunft: { rolle: "kopf" } });
-  }
-
-  // Freie Zusätze (nummerierte Pfeile, Text) unter dem Baum
-  let hoehe = block.h + oy + RAND;
-  if (ansicht.zusaetze.length) {
-    for (const z of ansicht.zusaetze) {
-      let x = z.x + ox, y = z.y + oy;
-      if (z.bezug) {
-        const p = platz.get(z.bezug), k = kaesten.get(z.bezug);
-        if (!p || !k) continue;
-        x = p.x + k.knoten.ax - z.b / 2 + z.x;
-        y = p.y + k.knoten.h + z.y;
-      }
-      if (z.art === "text") {
-        elemente.push({ art: "text", x, y: y + zeilenHoehe(z.groesse) * 0.8, text: z.text, groesse: z.groesse, anker: "start" });
-      } else {
-        elemente.push(pfeil(x, y, z.b, z.h, z.richtung, z.farbe));
-        if (z.nummer) elemente.push({ art: "text", x: x + z.b / 2, y: y + z.h * 0.72, text: z.nummer, groesse: 11, fett: true, anker: "middle" });
-      }
-      hoehe = Math.max(hoehe, y + z.h + RAND);
+  // Freie Zusätze (nummerierte Pfeile, Text); sie können über den Baum hinausragen.
+  let kx0 = 0, ky0 = 0, kx1 = block.b, ky1 = block.h;
+  for (const z of ansicht.zusaetze) {
+    let x = z.x, y = z.y;
+    if (z.bezug) {
+      const p = platz.get(z.bezug), k = kaesten.get(z.bezug);
+      if (!p || !k) continue;
+      x = p.x + k.knoten.ax - z.b / 2 + z.x;
+      y = p.y + k.knoten.h + z.y;
     }
-  }
-  let gesamtBreite = Math.max(breite, optionen.titel ? textBreite(plan.name, 14, true) + 50 : 0);
-
-  // Fußnoten
-  const fussnoten = plan.fussnoten.filter((f) => !ansicht.fussnoten || ansicht.fussnoten.includes(f.id));
-  if (fussnoten.length) {
-    let y = hoehe - RAND + 4;
-    for (const f of fussnoten) {
-      y += zeilenHoehe(8);
-      const t = `${f.marke ? `${f.marke} ` : ""}${f.text}`;
-      elemente.push({ art: "text", x: RAND, y, text: t, groesse: 8, anker: "start", herkunft: { rolle: "fussnote" } });
-      gesamtBreite = Math.max(gesamtBreite, textBreite(t, 8) + 2 * RAND);
+    let b = z.b;
+    if (z.art === "text") {
+      koerper.push({ art: "text", x, y: y + zeilenHoehe(z.groesse) * 0.8, text: z.text, groesse: z.groesse, anker: "start" });
+      b = Math.max(b, textBreite(z.text, z.groesse));
+    } else {
+      koerper.push(pfeil(x, y, z.b, z.h, z.richtung, z.farbe));
+      if (z.nummer) koerper.push({ art: "text", x: x + z.b / 2, y: y + z.h * 0.72, text: z.nummer, groesse: 11, fett: true, anker: "middle" });
     }
-    hoehe = y + RAND;
+    kx0 = Math.min(kx0, x); ky0 = Math.min(ky0, y);
+    kx1 = Math.max(kx1, x + b); ky1 = Math.max(ky1, y + z.h);
   }
+  const koerperB = kx1 - kx0, koerperH = ky1 - ky0;
 
-  // Kopfleiste (Fb Fü) über allem
-  if (ansicht.kopfleiste && ansicht.typ === "kommunikationsplan") {
-    gesamtBreite = Math.max(gesamtBreite, 200);
+  // Platzbedarf: Kopf (Kopfleiste oder Titelzeile), Baum, Fußnoten
+  const mitKopfleiste = ansicht.kopfleiste && ansicht.typ === "kommunikationsplan";
+  const kopfH = mitKopfleiste ? KOPFLEISTE_H + 6 : optionen.titel ? 14 : 0;
+  const fussnoten = plan.fussnoten
+    .filter((f) => !ansicht.fussnoten || ansicht.fussnoten.includes(f.id))
+    .map((f) => `${f.marke ? `${f.marke} ` : ""}${f.text}`);
+  const fussH = fussnoten.length ? 4 + fussnoten.length * zeilenHoehe(8) : 0;
+  const bedarfB = Math.max(
+    koerperB + 2 * RAND,
+    mitKopfleiste ? 200 : 0,
+    optionen.titel ? textBreite(plan.name, 14, true) + 50 : 0,
+    ...fussnoten.map((t) => textBreite(t, 8) + 2 * RAND),
+  );
+  const bedarfH = kopfH + koerperH + fussH + 2 * RAND;
+  const { breite, hoehe } = blattMass(bedarfB, bedarfH);
+
+  // Kopf oben
+  if (mitKopfleiste) {
     const bild = plan.kopf.logo ? plan.bilder[plan.kopf.logo] : undefined;
     const kopf = kopfleiste({
-      breite: gesamtBreite - 2 * RAND,
+      breite: breite - 2 * RAND,
       formular: ansicht.variante === "fb-fue-76" ? "Fb Fü 76" : undefined,
       titel: "Kommunikationsplan",
       kopf: plan.kopf,
@@ -347,13 +413,24 @@ export function fuehrungsorgSzene(plan: Plan, ansicht: BaumAnsicht, optionen: Fu
       logo: bild ? { daten: bild.daten, breite: bild.breite, hoehe: bild.hoehe } : undefined,
       organisationText: plan.organisation === "thw" ? "Technisches\nHilfswerk" : undefined,
     });
-    const dy = kopf.h + 6;
-    const verschoben = elemente.map((e) => verschiebeElement(e, 0, dy));
-    elemente.length = 0;
-    elemente.push(...kopf.elemente.map((e) => verschiebeElement(e, RAND, RAND)), ...verschoben);
-    hoehe += dy;
+    elemente.push(...kopf.elemente.map((e) => verschiebeElement(e, RAND, RAND)));
+  } else if (optionen.titel) {
+    elemente.push({ art: "text", x: RAND, y: RAND + 6, text: plan.name, groesse: 14, fett: true, anker: "start", herkunft: { rolle: "kopf" } });
+    elemente.push({ art: "text", x: breite - RAND, y: RAND + 6, text: `Stand: ${plan.stand.dtg}`, groesse: 10, anker: "end", herkunft: { rolle: "kopf" } });
   }
-  return { breite: gesamtBreite, hoehe, elemente };
+
+  // Baum mittig in der Fläche zwischen Kopf und Fußnoten
+  const dx = (breite - koerperB) / 2 - kx0;
+  const dy = RAND + kopfH + (hoehe - bedarfH) / 2 - ky0;
+  elemente.push(...koerper.map((e) => verschiebeElement(e, dx, dy)));
+
+  // Fußnoten unten
+  let y = hoehe - RAND - fussH + 4;
+  for (const t of fussnoten) {
+    y += zeilenHoehe(8);
+    elemente.push({ art: "text", x: RAND, y, text: t, groesse: 8, anker: "start", herkunft: { rolle: "fussnote" } });
+  }
+  return { breite, hoehe, elemente };
 }
 
 function pfeil(x: number, y: number, b: number, h: number, richtung: "oben" | "unten" | "links" | "rechts", farbe = "#FF4500"): Element {

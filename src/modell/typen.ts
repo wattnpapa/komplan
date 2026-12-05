@@ -249,11 +249,17 @@ export interface Verbindung {
 
 export type ZeichenRef =
   /** Zeichen aus jonas-koeritz/Taktische-Zeichen, Schlüssel „Ordner/Dateiname". */
-  | { quelle: "katalog"; schluessel: string }
+  | { quelle: "katalog"; schluessel: string; kennung?: string }
   /** Eigene parametrisierte Vorlage (src/zeichen/eigen). */
-  | { quelle: "eigen"; vorlage: string; text?: string; organisation?: Organisation; staerke?: number }
+  | { quelle: "eigen"; vorlage: string; text?: string; organisation?: Organisation; staerke?: number; kennung?: string }
   /** Freies Textzeichen. */
-  | { quelle: "frei"; grundform: Grundform; text: string; farbe: string; textfarbe?: string };
+  | { quelle: "frei"; grundform: Grundform; text: string; farbe: string; textfarbe?: string; kennung?: string };
+
+/*
+ * `kennung`: wer die Stelle betreibt, klein unten rechts im Zeichen („THW",
+ * „FW"). Bei eigenen Vorlagen überschreibt sie die Vorgabe, "" blendet sie aus.
+ * Nur bei rechteckigen Zeichen (Führungsstelle, Einheit, Fahrzeug).
+ */
 
 export type Grundform =
   | "fuehrungsstelle"  // Rechteck mit Fahne
@@ -271,6 +277,8 @@ export interface Papier {
   ausrichtung: "quer" | "hoch";
   /** "einpassen" skaliert auf eine Seite, "teilen" verteilt auf mehrere. */
   grosseFlaeche: "einpassen" | "teilen";
+  /** Breite der taktischen Zeichen im PDF in mm (Standard 50): bei "teilen" genau, bei "einpassen" höchstens. */
+  zeichenBreite?: number;
 }
 
 export interface AnsichtBasis {
@@ -373,6 +381,8 @@ export interface SkStelle extends ElementBasis {
   zeige?: Id[];
   /** Mindestzahl Funk-Fahnen im Kasten; fehlende bleiben leer zum Ausfüllen (Vorlagen). */
   leereFunk?: number;
+  /** Tel.- und Fax-Zeile auch ohne Nummer als Linie zum Ausfüllen (Vorlagen). Sonst nur vorhandene Kontakte. */
+  leereTelFax?: boolean;
   /** "rahmen": nur Zeichen, Funkrufname und leerer Kasten; Geräte und Tabellen liegen als eigene Elemente darin (eigene FüSt der Vorlagen). */
   inhalt?: "voll" | "rahmen";
 }

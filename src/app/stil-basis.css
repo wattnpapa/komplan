@@ -512,6 +512,11 @@ footer.seite {
   text-transform: uppercase; color: var(--text-2);
 }
 .fuss-marke { margin: 0; }
+.fuss-gruppe a.kaffee-badge {
+  gap: 0.4em; padding: 0 0.7em; border-radius: 4px; text-decoration: none;
+  background: #ffdd00; color: #111318; font-weight: 600; border: var(--strich) solid #c9ae00;
+}
+@media (hover: hover) { .fuss-gruppe a.kaffee-badge:hover { color: #111318; background: #ffe633; } }
 
 /* ---- Feld-Modus: hoher Kontrast, 48-px-Ziele --------------------- */
 .feld-modus {

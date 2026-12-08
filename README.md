@@ -1,5 +1,7 @@
 # komplan.app
 
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-wattnpapa-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/wattnpapa)
+
 Führungsorganisation, Kommunikationsplan und Kommunikationsskizze (Fb Fü 76/77, FwDV 800 Anlage 1) im Browser, auf einem gemeinsamen Datenmodell. Teil der Werkzeugfamilie einsatz.tools. Läuft ohne Server; Pläne liegen nur in der lokalen Datenbank des Geräts und starten nach dem ersten Aufruf auch ohne Netz.
 
 Stand: Meilenstein 4. Führungsorganisation, Kommunikationsplan (Organigramm, Fb Fü 76, FwDV 800), Kommunikationsskizze Fb Fü 77, Export PDF/PPTX/SVG/PNG/JSON, Teil-Link, Stände, Hinweisliste, offline.

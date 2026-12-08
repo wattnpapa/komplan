@@ -70,13 +70,16 @@ function stelleKasten(stelle: Stelle, eingeklappt: number): Kasten {
   let h = s * Z.fuss + stapelB;
 
   if (lage === "unten") {
-    const breite = Math.max(s * (Z.rechts - Z.links) + stapelB + nummerB * 2, textB);
+    // Mindestens so breit wie das Zeichen-Quadrat, sonst rutscht das Zeichen
+    // (zx < 0) links aus dem Kasten und die Beschriftung sitzt nicht mehr mittig darunter.
+    const breite = Math.max(s + stapelB, s * (Z.rechts - Z.links) + stapelB + nummerB * 2, textB);
     zx = (breite - (s + stapelB)) / 2;
+    const textX = zx + (s + stapelB) / 2;
     b = Math.max(b, breite);
     let y = zy + s * Z.fuss;
     zeilen.forEach((z, i) => {
       y += zh(i);
-      elemente.push({ art: "text", x: b / 2, y: y - zh(i) * 0.22, text: z, groesse: i === 0 ? SCHRIFT_BESCHRIFTUNG : SCHRIFT_ZUSATZ, fett: i === 0, anker: "middle", herkunft: { stelle: stelle.id, rolle: "beschriftung" } });
+      elemente.push({ art: "text", x: textX, y: y - zh(i) * 0.22, text: z, groesse: i === 0 ? SCHRIFT_BESCHRIFTUNG : SCHRIFT_ZUSATZ, fett: i === 0, anker: "middle", herkunft: { stelle: stelle.id, rolle: "beschriftung" } });
     });
     h = Math.max(h, y + 0.5);
   } else {

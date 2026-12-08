@@ -35,6 +35,21 @@ describe("Führungsorganisation", () => {
     expect(ys[0]!).toBeGreaterThan(r.get(tel)!.y + 10);
   });
 
+  it("setzt die Beschriftung mittig unter das Zeichen, auch wenn sie schmaler ist", () => {
+    const plan = neuerPlan({ zeit: "2026-11-13T10:00" });
+    const kurz = stelleAnlegen(plan, eal({ beschriftung: "Süd" }));
+    const lang = stelleAnlegen(plan, eal({ beschriftung: "Bevölkerungs InfoPoint" }), { unter: kurz });
+    const mitNummer = stelleAnlegen(plan, eal({ beschriftung: "N", nummer: "12" }), { unter: kurz });
+    const szene = fuehrungsorgSzene(plan, neueFuehrungsorgAnsicht());
+    const r = zeichenRahmen(szene);
+    for (const id of [kurz, lang, mitNummer]) {
+      const text = szene.elemente.find((e) => e.art === "text" && e.herkunft?.stelle === id && e.herkunft.rolle === "beschriftung");
+      if (text?.art !== "text") throw new Error("Beschriftung fehlt");
+      expect(text.anker).toBe("middle");
+      expect(text.x).toBeCloseTo(r.get(id)!.x + r.get(id)!.g / 2, 5);
+    }
+  });
+
   it("überlappt keine Zeichen", () => {
     const { plan } = einsatzstruktur();
     const ansicht = neueFuehrungsorgAnsicht();
